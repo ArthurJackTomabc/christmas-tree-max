@@ -1,0 +1,14 @@
+{
+  "name": "christmas-tree-max",
+  "version": "1.0.0",
+  "private": true,
+  "type": "commonjs",
+  "description": "手势 + 按钮双通道互动的粒子圣诞树，支持照片上传和无摄像头降级",
+  "scripts": {
+    "dev": "node server.js",
+    "start": "node server.js"
+  },
+  "engines": {
+    "node": ">=16"
+  }
+}
