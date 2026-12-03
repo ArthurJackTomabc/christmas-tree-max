@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#04100e" />
+  <title>Christmas Tree MAX · 手势互动圣诞树</title>
+  <link rel="stylesheet" href="./styles.css" />
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "./vendor/three/three.module.js",
+        "three/addons/controls/OrbitControls.js": "./vendor/three/OrbitControls.js"
+      }
+    }
+  </script>
+</head>
+<body>
+  <main id="app">
+    <canvas id="scene"></canvas>
+    <div class="vignette" aria-hidden="true"></div>
+
+    <header class="topbar">
+      <div class="brand">
+        <span class="brand__star">✦</span>
+        <div>
+          <div class="brand__title">Christmas Tree <em>MAX</em></div>
+          <div class="brand__sub">手势 · 按钮 · 照片，三种方式点亮它</div>
+        </div>
+      </div>
+      <nav class="topbar__actions" aria-label="主控制">
+        <button class="pill" id="top-gesture" type="button">开启手势</button>
+        <button class="pill" id="top-photo" type="button">上传照片</button>
+        <button class="pill pill--icon" id="top-fullscreen" type="button" title="全屏">⛶</button>
+        <button class="pill pill--icon" id="top-clean" type="button" title="净屏观赏">◉</button>
+      </nav>
+    </header>
+
+    <div class="mode-badge" id="mode-badge">无摄像头模式 · 按钮可用</div>
+
+    <section class="intro" id="intro">
+      <div class="intro__card">
+        <div class="intro__eyebrow">MERRY CHRISTMAS · 2026</div>
+        <h1>把散落的光<br /><span>聚成一棵树</span></h1>
+        <p>可以用手势隔空控制，也可以只用按钮。<br />没有摄像头？完全不影响体验。</p>
+        <div class="intro__actions">
+          <button class="btn btn--primary" id="intro-gesture" type="button">
+            <span>🖐</span> 开启手势控制
+          </button>
+          <button class="btn btn--ghost" id="intro-demo" type="button">
+            无摄像头体验 →
+          </button>
+        </div>
+        <div class="intro__status" id="model-status">手势模型将在本地加载，不会上传画面</div>
+        <ul class="intro__legend">
+          <li><i></i>握拳聚合</li>
+          <li><i></i>张开散开</li>
+          <li><i></i>左右移动旋转</li>
+          <li><i></i>捏合抓取礼物/照片</li>
+          <li><i></i>点击礼物也能看照片</li>
+        </ul>
+      </div>
+    </section>
+
+    <aside class="controls" id="controls" aria-label="快捷控制">
+      <div class="controls__head">
+        <strong>快捷控制</strong>
+        <span>没有摄像头也能玩</span>
+      </div>
+      <div class="controls__grid">
+        <button class="ctrl" data-action="assemble" type="button">聚合</button>
+        <button class="ctrl" data-action="disperse" type="button">散开</button>
+        <button class="ctrl" data-action="rotate" type="button">旋转</button>
+        <button class="ctrl" data-action="zoom-in" type="button">放大</button>
+        <button class="ctrl" data-action="zoom-out" type="button">缩小</button>
+        <button class="ctrl" data-action="sparkle" type="button">星光</button>
+        <button class="ctrl ctrl--wide" data-action="reset" type="button">复位全部</button>
+      </div>
+    </aside>
+
+    <aside class="hud" id="hud" aria-live="polite">
+      <div class="hud__head">
+        <strong>手势识别</strong>
+        <span id="hud-mode">待机</span>
+      </div>
+      <div class="hud__camera">
+        <video id="hud-video" autoplay playsinline muted></video>
+        <canvas id="hud-overlay"></canvas>
+      </div>
+      <div class="hud__meter"><i id="hud-bar"></i></div>
+      <div class="hud__tip" id="hud-tip">把手伸到摄像头前，试试握拳和张开</div>
+    </aside>
+
+    <section class="photo-panel" id="photo-panel" aria-label="回忆相册">
+      <header class="photo-panel__head">
+        <div>
+          <h2>回忆相册</h2>
+          <span id="photo-count">0 张照片挂在树上</span>
+        </div>
+        <button class="icon-btn" id="photo-close" type="button" aria-label="关闭相册">×</button>
+      </header>
+      <label class="dropzone" id="dropzone">
+        <input id="photo-input" type="file" accept="image/*" multiple hidden />
+        <span class="dropzone__icon">＋</span>
+        <strong>点击选择图片，或把图片拖到这里</strong>
+        <small>本地服务会写入 photos/ 目录；静态托管时仅在本次页面生效</small>
+      </label>
+      <div class="photo-list" id="photo-list"></div>
+      <button class="text-btn" id="photo-clear" type="button">清空所有照片</button>
+    </section>
+
+    <div class="gift-viewer" id="gift-viewer" role="dialog" aria-modal="true" aria-label="礼物里的照片">
+      <div class="gift-viewer__backdrop" id="gift-viewer-backdrop"></div>
+      <div class="gift-viewer__card">
+        <button class="gift-viewer__close" id="gift-viewer-close" type="button" aria-label="关闭">×</button>
+        <img id="gift-viewer-img" alt="" />
+        <div class="gift-viewer__caption" id="gift-viewer-caption"></div>
+        <div class="postcard-blessing" id="postcard-blessing">
+          <span class="postcard-blessing__mark">✉</span>
+          <p class="postcard-blessing__text" id="blessing-text"></p>
+          <span class="postcard-blessing__line"></span>
+        </div>
+        <div class="gift-viewer__nav">
+          <button id="gift-viewer-prev" type="button">← 上一张</button>
+          <button id="gift-viewer-next" type="button">下一张 →</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="toast" id="toast" role="status"></div>
+    <button class="clean-exit" id="clean-exit" type="button">退出净屏 ✕</button>
+  </main>
+
+  <script type="module" src="./main.js"></script>
+</body>
+</html>
