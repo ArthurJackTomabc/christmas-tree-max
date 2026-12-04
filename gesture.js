@@ -52,6 +52,9 @@ export class GestureController {
 
   async start() {
     try {
+      if (!window.isSecureContext) {
+        throw new Error('摄像头需要 HTTPS 或 localhost 安全上下文，当前页面不安全');
+      }
       await this.loadModel();
       this.onStatus('正在请求摄像头…');
 
@@ -59,10 +62,21 @@ export class GestureController {
         throw new Error('当前浏览器不支持摄像头访问');
       }
 
-      this.stream = await navigator.mediaDevices.getUserMedia({
-        video: { facingMode: 'user', width: { ideal: 640 }, height: { ideal: 480 } },
-        audio: false,
-      });
+      let stream;
+      try {
+        stream = await navigator.mediaDevices.getUserMedia({
+          video: { facingMode: 'user', width: { ideal: 640 }, height: { ideal: 480 } },
+          audio: false,
+        });
+      } catch (err) {
+        // 部分移动端浏览器对 facingMode/ideal 约束挑剔，降级为基础摄像头请求
+        if (err?.name === 'OverconstrainedError' || err?.name === 'NotFoundError') {
+          stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: false });
+        } else {
+          throw err;
+        }
+      }
+      this.stream = stream;
 
       this.video.srcObject = this.stream;
       await this.video.play();

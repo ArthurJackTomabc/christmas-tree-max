@@ -42,6 +42,18 @@ const ui = {
   postcardBlessing: $('postcard-blessing'),
   toast: $('toast'),
   cleanExit: $('clean-exit'),
+  loader: $('loader'),
+  loaderBar: $('loader-bar'),
+  loaderText: $('loader-text'),
+  musicPlayer: $('music-player'),
+  musicToggle: $('music-toggle'),
+  musicPanel: $('music-panel'),
+  musicTitle: $('music-title'),
+  musicPlay: $('music-play'),
+  musicPrev: $('music-prev'),
+  musicNext: $('music-next'),
+  musicVolume: $('music-volume'),
+  musicAudio: $('music-audio'),
 };
 
 const state = {
@@ -56,14 +68,27 @@ const state = {
   clean: false,
 };
 
+/* ---------------- 设备与性能档位 ---------------- */
+const IS_MOBILE = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent)
+  || (navigator.maxTouchPoints > 1 && window.innerWidth < 1024);
+const LOW_END = IS_MOBILE && ((navigator.hardwareConcurrency || 4) <= 4 || (navigator.deviceMemory || 4) <= 4);
+const PERF = {
+  particleCount: LOW_END ? 8000 : IS_MOBILE ? 14000 : 28000,
+  starCount: LOW_END ? 500 : IS_MOBILE ? 900 : 1600,
+  ringBase: LOW_END ? 260 : IS_MOBILE ? 500 : 900,
+  ringStep: LOW_END ? 80 : IS_MOBILE ? 140 : 250,
+  dpr: LOW_END ? 1 : IS_MOBILE ? 1.5 : 2,
+  antialias: !IS_MOBILE,
+};
+
 /* ---------------- 基础场景 ---------------- */
 const renderer = new THREE.WebGLRenderer({
   canvas: ui.scene,
-  antialias: true,
+  antialias: PERF.antialias,
   powerPreference: 'high-performance',
 });
 renderer.setSize(window.innerWidth, window.innerHeight, false);
-renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, PERF.dpr));
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.15;
@@ -158,7 +183,7 @@ function spiralTreePoint(i, total) {
   return { x: Math.cos(angle) * r, y: TREE_BOTTOM + t * TREE_H + rand(-0.06, 0.06), z: Math.sin(angle) * r, t };
 }
 
-const PARTICLE_COUNT = 28000;
+const PARTICLE_COUNT = PERF.particleCount;
 
 const VERT = `
   attribute vec3 aTree;
@@ -268,7 +293,7 @@ function buildTree() {
 }
 
 function buildStars() {
-  const N = 1600;
+  const N = PERF.starCount;
   const pos = new Float32Array(N * 3);
   const col = new Float32Array(N * 3);
   const warm = new THREE.Color(0xffd9b8);
@@ -303,7 +328,7 @@ function buildGroundRings() {
   const radii = [2.6, 3.4, 4.3, 5.4];
   const glowTex = radialTexture("rgba(255,255,255,0.95)", "rgba(150,210,255,0.35)", "rgba(120,170,255,0)");
   radii.forEach((radius, ri) => {
-    const count = 900 + ri * 250;
+    const count = PERF.ringBase + ri * PERF.ringStep;
     const pos = new Float32Array(count * 3);
     const sizes = new Float32Array(count);
     for (let i = 0; i < count; i++) {
@@ -671,6 +696,16 @@ function begin() {
   document.body.classList.add('started');
 }
 
+function setLoader(progress, text) {
+  if (ui.loaderBar) ui.loaderBar.style.width = `${clamp(progress, 0, 100)}%`;
+  if (ui.loaderText && text) ui.loaderText.textContent = text;
+}
+
+function hideLoader() {
+  setLoader(100, '星光已就位');
+  window.setTimeout(() => ui.loader?.classList.add('is-hidden'), 260);
+}
+
 function showModeBadge(text) {
   ui.modeBadge.textContent = text;
   ui.modeBadge.classList.add('is-visible');
@@ -879,14 +914,32 @@ const gesture = new GestureController({
     ui.hudTip.textContent = '左右移动手掌转动树 · 对准礼物/照片捏合抓取';
   },
   onError: (err) => {
-    console.warn('手势不可用，已切换到按钮模式：', err?.message || err);
+    console.warn('手势不可用，已切换到按钮模式：', err?.name, err?.message || err);
     gesture.stop();
     ui.hud.classList.remove('is-active');
     ui.topGesture.textContent = '开启手势';
-    ui.modelStatus.textContent = '手势不可用 · 已切换按钮模式';
+
+    const msg = String(err?.message || '');
+    const name = String(err?.name || '');
+    let userMsg = '摄像头不可用，已切到按钮模式：功能不受影响';
+    if (!window.isSecureContext) {
+      userMsg = '摄像头需要 HTTPS 或 localhost，当前为非安全访问，已切按钮模式';
+      ui.modelStatus.textContent = '非安全上下文 · 请用 HTTPS/localhost';
+    } else if (name === 'NotAllowedError' || name === 'PermissionDeniedError') {
+      userMsg = '摄像头权限被拒绝，请在浏览器设置允许后重试';
+      ui.modelStatus.textContent = '摄像头权限被拒绝 · 按钮仍可用';
+    } else if (name === 'NotFoundError' || name === 'DevicesNotFoundError' || /not found|device/i.test(msg)) {
+      userMsg = '未检测到可用摄像头，已切按钮模式';
+      ui.modelStatus.textContent = '未检测到摄像头 · 按钮仍可用';
+    } else if (name === 'NotReadableError' || name === 'TrackStartError') {
+      userMsg = '摄像头被占用或无法读取，关闭其他相机应用后重试';
+      ui.modelStatus.textContent = '摄像头被占用 · 按钮仍可用';
+    } else {
+      ui.modelStatus.textContent = '手势不可用 · 已切换按钮模式';
+    }
     state.spinBoost = 0;
     showModeBadge('无摄像头模式 · 按钮可用');
-    toast('摄像头不可用，已切到按钮模式：功能不受影响', 3200);
+    toast(userMsg, 3600);
   },
 });
 
@@ -974,14 +1027,132 @@ document.addEventListener('keydown', (event) => {
   if (event.key.toLowerCase() === 'p') toggleClean();
 });
 
+/* ---------------- 音乐（Audius 免费开放 API） ---------------- */
+const AUDIO = {
+  appName: 'ChristmasTreeMAX',
+  endpoint: 'https://api.audius.co/v1/tracks/trending?time=week&genre=Electronic&app_name=ChristmasTreeMAX&limit=12',
+  fallbackEndpoint: 'https://api.audius.co/v1/tracks/search?query=christmas%20instrumental&app_name=ChristmasTreeMAX&limit=12',
+};
+const music = { tracks: [], index: 0, ready: false, loading: false };
+
+function trackTitle(item) {
+  const artist = item?.user?.name || item?.user?.handle || 'Audius';
+  return `${item?.title || '未知曲目'} · ${artist}`;
+}
+
+async function fetchAudiusTracks() {
+  const tryFetch = async (url) => {
+    const res = await fetch(url, { headers: { Accept: 'application/json' } });
+    if (!res.ok) throw new Error(`Audius ${res.status}`);
+    const json = await res.json();
+    return (json?.data || []).filter((t) => t?.id && t?.is_streamable !== false);
+  };
+  let tracks = await tryFetch(AUDIO.endpoint);
+  if (!tracks.length) tracks = await tryFetch(AUDIO.fallbackEndpoint);
+  if (!tracks.length) throw new Error('no tracks');
+  music.tracks = tracks;
+  music.ready = true;
+}
+
+function syncMusicUI() {
+  const track = music.tracks[music.index];
+  const playing = ui.musicAudio && !ui.musicAudio.paused;
+  ui.musicPlayer?.classList.toggle('is-playing', playing);
+  if (ui.musicPlay) ui.musicPlay.textContent = playing ? '❚❚' : '▶';
+  if (ui.musicTitle) ui.musicTitle.textContent = track ? trackTitle(track) : '点击播放加载圣诞曲目';
+}
+
+async function ensureMusicReady() {
+  if (music.ready) return true;
+  if (music.loading) return false;
+  music.loading = true;
+  ui.musicTitle.textContent = '正在连接 Audius 免费音乐…';
+  try {
+    await fetchAudiusTracks();
+    syncMusicUI();
+    return true;
+  } catch (err) {
+    console.warn('Audius 加载失败', err);
+    ui.musicTitle.textContent = '音乐加载失败，请检查网络后重试';
+    toast('音乐加载失败：Audius 接口不可达', 2800);
+    return false;
+  } finally {
+    music.loading = false;
+  }
+}
+
+async function playMusic(index = music.index) {
+  const ok = await ensureMusicReady();
+  if (!ok || !music.tracks.length) return;
+  music.index = (index + music.tracks.length) % music.tracks.length;
+  const track = music.tracks[music.index];
+  const stream = `https://api.audius.co/v1/tracks/${encodeURIComponent(track.id)}/stream?app_name=${AUDIO.appName}`;
+  if (ui.musicAudio.src !== stream) ui.musicAudio.src = stream;
+  ui.musicAudio.volume = clamp(Number(ui.musicVolume.value) / 100, 0, 1);
+  try {
+    await ui.musicAudio.play();
+    syncMusicUI();
+  } catch (err) {
+    console.warn('音乐播放失败', err);
+    ui.musicTitle.textContent = '播放被浏览器拦截，请再点一次播放';
+    toast('浏览器拦截了播放，请点击播放按钮', 2600);
+    syncMusicUI();
+  }
+}
+
+function toggleMusic() {
+  if (!music.ready) { playMusic(0); return; }
+  if (ui.musicAudio.paused) playMusic(music.index);
+  else { ui.musicAudio.pause(); syncMusicUI(); }
+}
+
+ui.musicToggle?.addEventListener('click', () => {
+  ui.musicPlayer.classList.toggle('is-open');
+  if (!music.ready && ui.musicPlayer.classList.contains('is-open')) ensureMusicReady();
+});
+ui.musicPlay?.addEventListener('click', toggleMusic);
+ui.musicNext?.addEventListener('click', () => playMusic(music.index + 1));
+ui.musicPrev?.addEventListener('click', () => playMusic(music.index - 1));
+ui.musicVolume?.addEventListener('input', () => {
+  ui.musicAudio.volume = clamp(Number(ui.musicVolume.value) / 100, 0, 1);
+});
+ui.musicAudio?.addEventListener('ended', () => playMusic(music.index + 1));
+ui.musicAudio?.addEventListener('play', syncMusicUI);
+ui.musicAudio?.addEventListener('pause', syncMusicUI);
+ui.musicAudio?.addEventListener('error', () => {
+  if (music.ready) toast('当前曲目加载失败，尝试下一首', 2200);
+  if (music.ready) playMusic(music.index + 1);
+});
+
 /* ---------------- 主循环 ---------------- */
-buildStars();
-buildTree();
-buildRings();
-buildTopper();
-buildGifts();
-renderPhotoList();
-loadServerPhotos();
+async function bootstrap() {
+  setLoader(8, '正在初始化场景…');
+  await new Promise((r) => requestAnimationFrame(r));
+  buildStars();
+  setLoader(28, '正在生成星空…');
+  await new Promise((r) => requestAnimationFrame(r));
+  buildTree();
+  setLoader(58, '正在编织圣诞树…');
+  await new Promise((r) => requestAnimationFrame(r));
+  buildRings();
+  buildTopper();
+  buildGifts();
+  animate();
+  setLoader(76, '正在挂起礼物…');
+  renderPhotoList();
+  setLoader(88, '正在读取回忆照片…');
+  await loadServerPhotos();
+  setLoader(100, '星光已就位');
+  hideLoader();
+  if (IS_MOBILE) {
+    showModeBadge('移动端性能优化已启用 · 按钮可用');
+  }
+}
+
+bootstrap().catch((err) => {
+  console.error('初始化失败', err);
+  setLoader(100, '初始化异常，请刷新重试');
+});
 
 const clock = new THREE.Clock();
 let elapsed = 0;
@@ -1046,11 +1217,10 @@ function animate() {
   controls.update();
   renderer.render(scene, camera);
 }
-animate();
 
 window.addEventListener('resize', () => {
   camera.aspect = window.innerWidth / window.innerHeight;
   camera.updateProjectionMatrix();
   renderer.setSize(window.innerWidth, window.innerHeight, false);
-  uniforms.uDpr.value = Math.min(window.devicePixelRatio || 1, 2);
+  uniforms.uDpr.value = Math.min(window.devicePixelRatio || 1, PERF.dpr);
 });

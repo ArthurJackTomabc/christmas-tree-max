@@ -17,6 +17,19 @@
 </head>
 <body>
   <main id="app">
+    <div class="loader" id="loader" role="status" aria-live="polite">
+      <div class="loader__scene">
+        <div class="loader__star">✦</div>
+        <div class="loader__tree">
+          <span></span><span></span><span></span><span></span><span></span>
+        </div>
+        <div class="loader__glow"></div>
+      </div>
+      <div class="loader__title">Christmas Tree <em>MAX</em></div>
+      <div class="loader__bar"><i id="loader-bar"></i></div>
+      <div class="loader__text" id="loader-text">正在点亮星光…</div>
+    </div>
+
     <canvas id="scene"></canvas>
     <div class="vignette" aria-hidden="true"></div>
 
@@ -125,6 +138,23 @@
           <button id="gift-viewer-next" type="button">下一张 →</button>
         </div>
       </div>
+    </div>
+
+    <div class="music" id="music-player">
+      <button class="music__toggle" id="music-toggle" type="button" aria-label="播放音乐" title="播放音乐">♪</button>
+      <div class="music__panel" id="music-panel">
+        <div class="music__label">免费音乐 · Audius</div>
+        <div class="music__title" id="music-title">点击播放加载圣诞曲目</div>
+        <div class="music__controls">
+          <button class="music__btn" id="music-prev" type="button" aria-label="上一首">⟨</button>
+          <button class="music__btn music__btn--main" id="music-play" type="button" aria-label="播放">▶</button>
+          <button class="music__btn" id="music-next" type="button" aria-label="下一首">⟩</button>
+          <label class="music__vol" aria-label="音量">
+            <input id="music-volume" type="range" min="0" max="100" value="55" />
+          </label>
+        </div>
+      </div>
+      <audio id="music-audio" preload="none" crossorigin="anonymous"></audio>
     </div>
 
     <div class="toast" id="toast" role="status"></div>
